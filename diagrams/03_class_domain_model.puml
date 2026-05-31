@@ -1,0 +1,135 @@
+@startuml class_domain_model
+' Core domain model - src/aise_guard/schemas.py and prediction.Predictor
+skinparam dpi 150
+skinparam shadowing false
+skinparam defaultFontName Helvetica
+skinparam defaultFontSize 12
+skinparam roundcorner 6
+skinparam classAttributeIconSize 0
+skinparam class {
+  BorderColor #2C3E50
+  BackgroundColor #ECF6FC
+  HeaderBackgroundColor #D6EAF8
+}
+skinparam ArrowColor #34495E
+
+title AISE-Guard - Core Domain Model (schemas.py)
+
+enum Channel {
+  EMAIL
+  TEXT
+  URL
+}
+
+enum Quadrant {
+  A : benign_human
+  B : benign_ai
+  C : malicious_human
+  D : malicious_ai
+}
+
+enum RiskBand {
+  LOW : 0-24
+  MEDIUM : 25-49
+  HIGH : 50-74
+  CRITICAL : 75-100
+}
+
+class Sample {
+  +sample_id : UUID
+  +channel : Channel
+  +raw_text : str  {private, not persisted}
+  +redacted_text : str
+  +subject : str
+  +sender : str
+  +reply_to : str
+  +headers : dict
+  +urls : list<str>
+  +created_at : datetime
+}
+
+class FeatureVector {
+  +sample_id : UUID
+  +schema_version : str
+  +values : dict<str, float>
+  --
+  +to_array() : ndarray
+}
+
+class RuleFiring {
+  +rule_id : str
+  +severity : str  {low|med|high|critical}
+  +axis : str  {intent|provenance|joint}
+  +message : str
+  +evidence : dict
+}
+
+class Verdict {
+  +quadrant : Quadrant
+  +label : str
+  +intent_prob : float
+  +provenance_prob : float
+  +confidence : float
+  +uncertainty_flag : bool
+}
+
+class RiskBreakdown {
+  +risk_score : int  {0-100}
+  +risk_band : RiskBand
+  +breakdown : dict<str, float>
+}
+
+class Warning_ {
+  +id : str
+  +msg : str
+  +evidence : dict
+}
+
+class Explanation {
+  +top_features : list<tuple<str,float>>
+  +warnings : list<Warning_>
+  +recommended_actions : list<str>
+  +shap_path : str
+}
+
+class AnalysisResponse {
+  +analysis_id : UUID
+  +created_at : datetime
+  +verdict : Verdict
+  +risk : RiskBreakdown
+  +explanation : Explanation
+  +rule_firings : list<RuleFiring>
+  +model_info : dict
+}
+
+class Predictor {
+  -intent_clf
+  -provenance_clf
+  -rule_engine
+  -fusion
+  -explainer
+  --
+  +predict_text(text, channel) : AnalysisResponse
+  +predict_url(url) : AnalysisResponse
+  +predict_email(eml) : AnalysisResponse
+}
+
+Sample "1" --> "1" FeatureVector : produces >
+FeatureVector ..> RuleFiring : evaluated into >
+Verdict "1" *-- "1" RiskBreakdown
+Explanation "1" *-- "many" Warning_
+AnalysisResponse *-- Verdict
+AnalysisResponse *-- RiskBreakdown
+AnalysisResponse *-- Explanation
+AnalysisResponse o-- RuleFiring
+Verdict --> Quadrant
+RiskBreakdown --> RiskBand
+Sample --> Channel
+Predictor ..> Sample : ingests
+Predictor ..> AnalysisResponse : returns
+
+note bottom of Predictor
+  Predictor orchestrates layers L2-L9 in-process (Tier A)
+  and behind the FastAPI endpoints (Tier B).
+end note
+@enduml

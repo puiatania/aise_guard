@@ -1,0 +1,82 @@
+@startuml sequence_analyze_flow
+' Runtime behaviour of POST /analyze/email through layers L1-L11
+skinparam dpi 150
+skinparam shadowing false
+skinparam defaultFontName Helvetica
+skinparam defaultFontSize 13
+skinparam ParticipantBorderColor #2C3E50
+skinparam ParticipantBackgroundColor #ECF6FC
+skinparam ActorBorderColor #2C3E50
+skinparam SequenceLifeLineBorderColor #BDC3C7
+skinparam ArrowColor #34495E
+skinparam NoteBackgroundColor #FEF9E7
+skinparam NoteBorderColor #D4AC0D
+
+title AISE-Guard - Runtime Analysis Sequence (POST /analyze/email)
+
+actor "SOC Analyst" as A
+participant "Frontend\n(L10)" as FE
+participant "API + Auth\n(L1)" as API
+participant "Preprocessing\n(L2)" as PRE
+participant "Feature\nExtractor (L3)" as FEAT
+participant "Rule Engine\n(L4)" as RULE
+participant "Intent Clf\n(L5)" as INT
+participant "Provenance Clf\n(L6)" as PROV
+participant "Fusion + Risk\n(L7-L8)" as FUS
+participant "Explainer\n(L9)" as EXP
+database "PostgreSQL\n(L9 store/audit)" as DB
+
+A -> FE : paste suspicious .eml
+FE -> API : POST /analyze/email (JWT)
+activate API
+API -> API : verify JWT + RBAC,\nvalidate MIME/size
+API -> DB : write audit_log (submission)
+API -> PRE : Sample(raw)
+activate PRE
+PRE -> PRE : parse headers, HTML->text,\nredact PII, extract URLs
+PRE --> API : Sample(redacted)
+deactivate PRE
+API -> FEAT : Sample(redacted)
+activate FEAT
+FEAT -> FEAT : compute Groups A-E (+G)\nFeatureVector(schema v1)
+FEAT --> API : FeatureVector
+deactivate FEAT
+
+par deterministic + ML in parallel
+  API -> RULE : FeatureVector + Sample
+  activate RULE
+  RULE --> API : RuleFiring[]\n(e.g. DMARC-FAIL = critical)
+  deactivate RULE
+also
+  API -> INT : FeatureVector
+  activate INT
+  INT --> API : intent_calib = 0.87
+  deactivate INT
+also
+  API -> PROV : FeatureVector + body
+  activate PROV
+  PROV --> API : provenance_calib = 0.81
+  deactivate PROV
+end
+
+API -> FUS : probs + rule firings + URL/meta risk
+activate FUS
+FUS -> FUS : verdict = (intent>=0.5 OR high-rule,\nprovenance>=0.5) -> quadrant D
+FUS -> FUS : risk_score = weighted sum (+10 D uplift)\n-> band = high
+FUS --> API : Verdict{D}, risk 78, uncertainty_flag
+deactivate FUS
+API -> EXP : verdict + features + firings
+activate EXP
+EXP --> API : top-K SHAP, warnings,\nrecommended actions
+deactivate EXP
+API -> DB : persist prediction, risk_score,\nexplanation, rule_triggers
+API --> FE : AnalysisResponse (JSON)
+deactivate API
+FE --> A : 2x2 verdict + risk band\n+ explained indicators
+
+note over FUS, EXP
+  Quadrant D (malicious + AI-generated) is
+  routed to the dedicated SOC triage queue -
+  the framework's key organisational contribution.
+end note
+@enduml

@@ -1,0 +1,145 @@
+@startuml er_database_schema
+' Table 10.2 - PostgreSQL persistence schema (core tables)
+skinparam dpi 150
+skinparam shadowing false
+skinparam defaultFontName Helvetica
+skinparam defaultFontSize 12
+skinparam linetype ortho
+skinparam ArrowColor #34495E
+skinparam class {
+  BorderColor #21618C
+  BackgroundColor #EAF2F8
+  HeaderBackgroundColor #AED6F1
+}
+
+title AISE-Guard - PostgreSQL Persistence Schema (L9, core tables)
+
+entity users {
+  * id : uuid <<PK>>
+  --
+  email : citext <<unique>>
+  password_hash : text
+  is_active : bool
+  created_at : timestamptz
+}
+
+entity roles {
+  * id : int <<PK>>
+  --
+  name : text  (user|analyst|admin)
+}
+
+entity user_roles {
+  * user_id : uuid <<FK>>
+  * role_id : int <<FK>>
+  --
+  granted_at : timestamptz
+}
+
+entity submitted_samples {
+  * id : uuid <<PK>>
+  --
+  user_id : uuid <<FK>>
+  channel : text
+  redacted_text : text
+  sender : text
+  headers_redacted : jsonb
+  created_at : timestamptz
+}
+
+entity sample_urls {
+  * id : uuid <<PK>>
+  --
+  sample_id : uuid <<FK>>
+  url : text
+  domain : text
+  is_qr_target : bool
+}
+
+entity extracted_features {
+  * id : uuid <<PK>>
+  --
+  sample_id : uuid <<FK>>
+  feature_schema_version : text
+  features : jsonb
+}
+
+entity predictions {
+  * id : uuid <<PK>>
+  --
+  sample_id : uuid <<FK>>
+  intent_clf_version : text <<FK>>
+  intent_calib : real
+  provenance_clf_version : text <<FK>>
+  provenance_calib : real
+  quadrant : text  (A|B|C|D)
+  uncertainty_flag : bool
+}
+
+entity risk_scores {
+  * id : uuid <<PK>>
+  --
+  prediction_id : uuid <<FK>>
+  risk_score : smallint
+  risk_band : text
+  breakdown : jsonb
+}
+
+entity explanations {
+  * id : uuid <<PK>>
+  --
+  prediction_id : uuid <<FK>>
+  top_features : jsonb
+  warnings : jsonb
+  shap_path : text
+}
+
+entity rule_triggers {
+  * id : uuid <<PK>>
+  --
+  prediction_id : uuid <<FK>>
+  rule_id : text
+  severity : text
+  axis : text
+}
+
+entity feedback_labels {
+  * id : uuid <<PK>>
+  --
+  prediction_id : uuid <<FK>>
+  submitted_by : uuid <<FK>>
+  label : text
+}
+
+entity model_versions {
+  * version : text <<PK>>
+  --
+  kind : text
+  artefact_sha256 : text
+  feature_schema_version : text
+  is_active : bool
+}
+
+entity audit_logs {
+  * id : uuid <<PK>>  <<append-only>>
+  --
+  actor_user_id : uuid <<FK>>
+  action : text
+  target_type : text
+  created_at : timestamptz
+}
+
+users ||--o{ user_roles
+roles ||--o{ user_roles
+users ||--o{ submitted_samples
+users ||--o{ audit_logs
+submitted_samples ||--o{ sample_urls
+submitted_samples ||--|| extracted_features
+submitted_samples ||--o{ predictions
+predictions ||--|| risk_scores
+predictions ||--|| explanations
+predictions ||--o{ rule_triggers
+predictions ||--o{ feedback_labels
+users ||--o{ feedback_labels
+model_versions ||--o{ predictions
+@enduml

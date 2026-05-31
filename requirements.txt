@@ -1,0 +1,4 @@
+# Runtime: the testable Tier-A segments use only the Python standard library.
+# Dev / CI tooling:
+pytest>=7.4
+ruff>=0.4

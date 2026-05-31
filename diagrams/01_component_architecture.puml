@@ -1,0 +1,82 @@
+@startuml component_architecture
+' Figure 9.1 / 10.2 - AISE-Guard eleven-layer detection framework
+' instantiated as the Tier-B full-stack application (component + deployment view)
+skinparam dpi 150
+skinparam shadowing false
+skinparam defaultFontName Helvetica
+skinparam defaultFontSize 13
+skinparam roundcorner 8
+skinparam componentStyle uml2
+skinparam ArrowColor #34495E
+skinparam component {
+  BorderColor #2C3E50
+  BackgroundColor #ECF6FC
+}
+skinparam node {
+  BorderColor #7F8C8D
+  BackgroundColor #FBFBFB
+}
+skinparam database {
+  BorderColor #21618C
+  BackgroundColor #EAF2F8
+}
+
+title AISE-Guard - Eleven-Layer Detection Framework (Tier-B Full-Stack Deployment)
+
+actor "User / SOC Analyst" as user
+actor "Administrator" as admin
+
+node "Browser (HTTPS)" as browser {
+  [React / Next.js Frontend\n(L10 Interface: paste-and-analyse,\n2x2 risk dashboard, history, reports)] as fe
+}
+
+node "Application Container" as appc {
+  [API Gateway + Auth\n(L1 Ingestion, JWT, RBAC: user/analyst/admin)] as api
+  [Preprocessing & Redaction\n(L2: header parse, HTML->text, PII redact)] as pre
+  [Feature Extraction\n(L3: Groups A-E + G, versioned schema)] as feat
+  [Rule Engine\n(L4: YAML high-precision rules)] as rules
+  [Fusion & Risk Scoring\n(L7-L8: 2x2 verdict + risk 0-100)] as fusion
+  [Explainability\n(L9: SHAP top-K + rule trace + warnings)] as explain
+  [Workflow / Reporting\n(L8-L10: actions, PDF/CSV, feedback)] as report
+}
+
+node "ML Inference Service\n(separate container)" as mlc {
+  [Intent Classifier (L5)\nXGBoost -> P(malicious)] as intent
+  [Provenance Classifier (L6)\nXGBoost -> P(AI-generated)] as prov
+  [DistilBERT body model\n(Tier-B optional)] as bert
+}
+
+node "Governance (L11)" as gov {
+  [Model Registry\n+ Drift Monitor] as registry
+}
+
+database "PostgreSQL (L9 Storage & Audit)\nsamples, predictions, risk_scores,\nexplanations, audit_logs (append-only)" as db
+database "Object Store\nSHAP plots, signed reports" as obj
+
+user --> fe
+admin --> fe
+fe --> api : REST/JSON\nPOST /analyze/{text|email|url}
+api --> pre
+pre --> feat
+feat --> rules
+feat --> intent : feature vector
+feat --> prov : feature vector
+pre --> bert : redacted body
+intent --> fusion
+prov --> fusion
+rules --> fusion
+fusion --> explain
+explain --> report
+report --> db
+report --> obj
+intent ..> registry : version + hash
+prov ..> registry : version + hash
+api --> db : auth + audit
+report --> fe : AnalysisResponse\n(verdict, risk, warnings)
+
+note bottom of fusion
+  Signature artefact: dual-axis fusion.
+  Provenance modulates the verdict/action,
+  it does NOT add direct risk.
+end note
+@enduml

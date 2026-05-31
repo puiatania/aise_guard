@@ -1,0 +1,10 @@
+__pycache__/
+*.py[cod]
+.pytest_cache/
+.ruff_cache/
+*.egg-info/
+build/
+dist/
+.venv/
+# Class D corpus is access-controlled and never committed
+data/raw/self_generated/malicious_ai/

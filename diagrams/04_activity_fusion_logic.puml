@@ -1,0 +1,87 @@
+@startuml activity_fusion_logic
+' Figure 9.2 logic - dual-axis fusion to 2x2 verdict and risk band
+skinparam dpi 150
+skinparam shadowing false
+skinparam defaultFontName Helvetica
+skinparam defaultFontSize 13
+skinparam ArrowColor #34495E
+skinparam activity {
+  BorderColor #2C3E50
+  BackgroundColor #ECF6FC
+  DiamondBorderColor #B9770E
+  DiamondBackgroundColor #FEF9E7
+  StartColor #1E8449
+  EndColor #922B21
+}
+
+title AISE-Guard - Dual-Axis Fusion Decision Logic (L7-L8)
+
+start
+:Receive calibrated intent_calib,\nprovenance_calib, rule_firings,\nurl_risk, metadata_risk, persuasion_density;
+
+:rule_score = sum(severity_weight[r])\n(low=5, med=15, high=35, critical=100);
+
+if (intent_calib >= 0.5\nOR any rule severity in {high, critical}?) then (yes)
+  :malicious_intent = TRUE;
+else (no)
+  :malicious_intent = FALSE;
+endif
+
+if (provenance_calib >= 0.5?) then (yes)
+  :ai_provenance = TRUE;
+else (no)
+  :ai_provenance = FALSE;
+endif
+
+partition "Assign 2x2 quadrant" {
+  if (malicious_intent?) then (TRUE)
+    if (ai_provenance?) then (TRUE)
+      :Quadrant D\nmalicious_ai;
+    else (FALSE)
+      :Quadrant C\nmalicious_human;
+    endif
+  else (FALSE)
+    if (ai_provenance?) then (TRUE)
+      :Quadrant B\nbenign_ai;
+    else (FALSE)
+      :Quadrant A\nbenign_human;
+    endif
+  endif
+}
+
+:risk_score = clamp(\n  0.40*intent + 0.20*rule_score\n  + 0.15*url + 0.15*metadata\n  + 0.10*persuasion, 0, 100);
+
+if (any rule severity high or critical?) then (yes)
+  :risk_score = max(risk_score,\n  75 if critical else 50)\n(deterministic-evidence floor);
+else (no)
+endif
+
+if (quadrant == D?) then (yes)
+  :risk_score += 10\n(emerging-threat uplift);
+else (no)
+endif
+
+note right
+  Provenance does NOT add direct risk;
+  it only modulates verdict label + action.
+  A benign AI newsletter (B) is not punished.
+end note
+
+if (risk_score) then (75-100)
+  :band = CRITICAL\nhard quarantine + SOC escalation;
+elseif (50-74) then
+  :band = HIGH\nquarantine + SOC ticket;
+elseif (25-49) then
+  :band = MEDIUM\nsoft warning + user confirm;
+else (0-24)
+  :band = LOW\nno action;
+endif
+
+if (either axis prob in [0.40, 0.60]?) then (yes)
+  :set uncertainty_flag = TRUE\n(show prominently for D);
+else (no)
+endif
+
+:emit Verdict + RiskBreakdown\n+ route to triage queue;
+stop
+@enduml
