@@ -8,14 +8,13 @@ This repository hosts (a) the **UML design diagrams** for the framework and
 **GitHub Actions CI workflow** that validates the diagrams and builds and tests
 the detection code on every push.
 
-[![AISE-Guard CI](https://github.com/<USER>/aise-guard/actions/workflows/ci.yml/badge.svg)](https://github.com/<USER>/aise-guard/actions/workflows/ci.yml)
+[![AISE-Guard CI](https://github.com/<puiatania>/aise-guard/actions/workflows/ci.yml/badge.svg)](https://github.com/<puiatania>/aise-guard/actions/workflows/ci.yml)
 
-> Replace `<USER>` with your GitHub username/organisation after you push.
 
 ## Repository layout
 
 ```
-aise-guard/
+aise_guard/
 ├── .github/workflows/ci.yml      # CI: render diagrams + lint/build/test
 ├── diagrams/                     # PlantUML sources for the 5 UML diagrams
 │   ├── 01_component_architecture.puml
