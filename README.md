@@ -8,7 +8,7 @@ This repository hosts (a) the **UML design diagrams** for the framework and
 **GitHub Actions CI workflow** that validates the diagrams and builds and tests
 the detection code on every push.
 
-[![AISE-Guard CI](https://github.com/<puiatania>/aise-guard/actions/workflows/ci.yml/badge.svg)](https://github.com/<puiatania>/aise-guard/actions/workflows/ci.yml)
+[![AISE-Guard CI](https://github.com/puiatania/aise_guard/actions/workflows/ci.yml/badge.svg)](https://github.com/puiatania/aise_guard/actions/workflows/ci.yml)
 
 
 ## Repository layout
